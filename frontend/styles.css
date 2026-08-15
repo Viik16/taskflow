@@ -1,0 +1,24 @@
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+body { background: #f4f7f6; color: #333; }
+header { background: #2c3e50; color: white; padding: 1rem; text-align: center; }
+.container { display: flex; padding: 2rem; gap: 2rem; }
+.sticky-form { flex: 1; position: sticky; top: 20px; height: fit-content; background: white; padding: 20px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 2rem;}
+.task-list-container { flex: 2; background: white; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+form { display: flex; flex-direction: column; gap: 15px; margin-top: 15px; }
+input { padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+button { padding: 10px; background: #27ae60; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+button:hover { background: #219150; }
+.error-msg { color: #e74c3c; font-size: 0.85rem; margin-top: 5px; }
+.task-item { display: flex; justify-content: space-between; align-items: center; padding: 15px; margin: 10px 0; border: 1px solid #eee; border-left: 5px solid #3498db; background: #fafafa; border-radius: 4px; }
+.task-actions button { margin-left: 10px; padding: 5px 10px; background: #e74c3c; font-weight: normal; border: none; color: white; cursor: pointer; border-radius: 3px;}
+.task-actions button.edit-btn { background: #f39c12; }
+
+/* मोबाइल स्क्रीन के लिए डिज़ाइन */
+@media (max-width: 768px) {
+    .container { flex-direction: column; }
+    .sticky-form { position: relative; top: 0; }
+}
+@media (max-width: 480px) {
+    .task-item { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .task-actions { width: 100%; display: flex; justify-content: space-between; }
+}

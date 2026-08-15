@@ -1,0 +1,18 @@
+Algorithm Benchmark Results
+===========================
+
+Data Size: 10 tasks
+- Insertion Sort Comparisons: 45
+- Binary Search Comparisons: 7
+- Linear Search Comparisons: 10
+
+Data Size: 500 tasks
+- Insertion Sort Comparisons: 94087
+- Binary Search Comparisons: 11
+- Linear Search Comparisons: 500
+
+Data Size: 3000 tasks
+- Insertion Sort Comparisons: 2682486
+- Binary Search Comparisons: 19
+- Linear Search Comparisons: 3000
+

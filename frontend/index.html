@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header>
+        <h1>TaskFlow Dashboard</h1>
+    </header>
+    <div class="container">
+        <div class="sticky-form">
+            <h2>Add New Task</h2>
+            <form id="task-form">
+                <div class="input-group">
+                    <input type="text" id="task-title" placeholder="Task Title (Required)">
+                    <span id="title-error" class="error-msg" style="display: none;">Title cannot be empty</span>
+                </div>
+                <input type="text" id="task-priority" placeholder="Priority (low/medium/high)">
+                <button type="submit">Add Task</button>
+            </form>
+            <hr>
+            <h3>Magic AI Add ✨</h3>
+            <form id="quick-add-form">
+                <input type="text" id="quick-desc" placeholder="e.g. Finish the report next Friday, it's urgent">
+                <button type="submit">Quick Add</button>
+            </form>
+        </div>
+        <div class="task-list-container">
+            <h2>Your Tasks</h2>
+            <div id="task-list">
+                <!-- Tasks यहाँ दिखेंगे -->
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
