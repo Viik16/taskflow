@@ -28,7 +28,7 @@ def linear_search(records, target_value, key):
             return i
     return -1
 
-# Benchmark wrappers (टेस्टिंग के लिए)
+# Benchmark wrappers (testing ke liye)
 def insertion_sort_count(records, key):
     comparisons = 0
     for i in range(1, len(records)):
@@ -54,8 +54,7 @@ def binary_search_count(sorted_records, target_value, key):
         mid_val = sorted_records[mid][key]
         if mid_val == target_value:
             return {"index": mid, "comparison_count": comparisons}
-        comparisons += 1
-        if mid_val < target_value:
+        elif mid_val < target_value:
             low = mid + 1
         else:
             high = mid - 1

@@ -2,7 +2,7 @@ import time
 from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, case
 from typing import List, Optional
 
 from backend.database import engine, get_db, init_db
@@ -13,7 +13,7 @@ from backend.ai_parser import parse_quick_add
 
 app = FastAPI()
 
-# Middleware: हर रिक्वेस्ट का टाइम नापने के लिए
+# Middleware: har request ka response time measure karne ke liye
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     start_time = time.time()
@@ -22,13 +22,20 @@ async def log_requests(request: Request, call_next):
     print(f"{request.method} {request.url.path} - {process_time:.2f}ms")
     return response
 
-# CORS सेटअप (ताकि Frontend बैकएंड से बात कर सके)
+# CORS setup with explicit allowed headers
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type", "Authorization"],
 )
+
+# Custom reusable dependency: Task exist karta hai ya nahi check karne ke liye
+def get_task_or_404(task_id: int, db: Session = Depends(get_db)) -> Task:
+    task = db.query(Task).filter(Task.id == task_id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
 
 @app.on_event("startup")
 def on_startup():
@@ -61,9 +68,27 @@ def list_projects(db: Session = Depends(get_db)):
 @app.get("/projects/stats")
 def get_project_stats(db: Session = Depends(get_db)):
     stats = db.query(
-        Project.id, Project.title, func.count(Task.id).label("total_tasks")
+        Project.id,
+        Project.title,
+        func.count(Task.id).label("total_tasks"),
+        func.sum(case((Task.priority == "high", 1), else_=0)).label("high_priority"),
+        func.sum(case((Task.priority == "medium", 1), else_=0)).label("medium_priority"),
+        func.sum(case((Task.priority == "low", 1), else_=0)).label("low_priority"),
     ).outerjoin(Task, Project.id == Task.project_id).group_by(Project.id).all()
-    return [{"project_id": s.id, "title": s.title, "total_tasks": s.total_tasks} for s in stats]
+
+    return [
+        {
+            "project_id": s.id,
+            "title": s.title,
+            "total_tasks": s.total_tasks,
+            "by_priority": {
+                "high": int(s.high_priority or 0),
+                "medium": int(s.medium_priority or 0),
+                "low": int(s.low_priority or 0),
+            },
+        }
+        for s in stats
+    ]
 
 @app.post("/tasks", response_model=TaskResponse, status_code=201)
 def create_task(task: TaskCreate, db: Session = Depends(get_db)):
@@ -76,13 +101,18 @@ def create_task(task: TaskCreate, db: Session = Depends(get_db)):
 @app.get("/tasks", response_model=List[TaskResponse])
 def list_tasks(sort: Optional[str] = None, db: Session = Depends(get_db)):
     tasks = db.query(Task).all()
-    tasks_dicts = [{"id": t.id, "title": t.title, "priority": t.priority, "due_date": t.due_date, "project_id": t.project_id} for t in tasks]
+    tasks_dicts = [
+        {"id": t.id, "title": t.title, "priority": t.priority, "due_date": t.due_date, "project_id": t.project_id}
+        for t in tasks
+    ]
     
     if sort == "priority":
         priority_map = {"low": 1, "medium": 2, "high": 3}
-        for t in tasks_dicts: t["_rank"] = priority_map.get(t["priority"], 2)
+        for t in tasks_dicts:
+            t["_rank"] = priority_map.get(t["priority"], 2)
         insertion_sort(tasks_dicts, "_rank")
-        for t in tasks_dicts: del t["_rank"]
+        for t in tasks_dicts:
+            del t["_rank"]
             
     return tasks_dicts
 
@@ -97,28 +127,24 @@ def search_tasks(title: str, algo: str = "binary", db: Session = Depends(get_db)
     else:
         idx = linear_search(index_records, title, "title")
         
-    if idx == -1: raise HTTPException(status_code=404, detail="Task not found")
+    if idx == -1:
+        raise HTTPException(status_code=404, detail="Task not found")
     return db.query(Task).filter(Task.id == index_records[idx]["id"]).first()
 
 @app.get("/tasks/{task_id}", response_model=TaskResponse)
-def get_task(task_id: int, db: Session = Depends(get_db)):
-    task = db.query(Task).filter(Task.id == task_id).first()
-    if not task: raise HTTPException(status_code=404, detail="Task not found")
+def get_task(task: Task = Depends(get_task_or_404)):
     return task
 
 @app.put("/tasks/{task_id}", response_model=TaskResponse)
-def update_task(task_id: int, task_update: TaskCreate, db: Session = Depends(get_db)):
-    task = db.query(Task).filter(Task.id == task_id).first()
-    if not task: raise HTTPException(status_code=404, detail="Task not found")
-    for key, value in task_update.model_dump().items(): setattr(task, key, value)
+def update_task(task_update: TaskCreate, task: Task = Depends(get_task_or_404), db: Session = Depends(get_db)):
+    for key, value in task_update.model_dump().items():
+        setattr(task, key, value)
     db.commit()
     db.refresh(task)
     return task
 
 @app.delete("/tasks/{task_id}")
-def delete_task(task_id: int, db: Session = Depends(get_db)):
-    task = db.query(Task).filter(Task.id == task_id).first()
-    if not task: raise HTTPException(status_code=404, detail="Task not found")
+def delete_task(task: Task = Depends(get_task_or_404), db: Session = Depends(get_db)):
     db.delete(task)
     db.commit()
     return {"message": "Task deleted"}
@@ -126,9 +152,15 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
 @app.post("/tasks/quick-add", response_model=TaskResponse, status_code=201)
 def quick_add_task(request: QuickAddTaskRequest, db: Session = Depends(get_db)):
     project = db.query(Project).filter(Project.id == request.project_id).first()
-    if not project: raise HTTPException(status_code=422, detail="Project not found")
+    if not project:
+        raise HTTPException(status_code=422, detail="Project not found")
     parsed_data = parse_quick_add(request.description)
-    new_task = Task(title=parsed_data["title"], priority=parsed_data["priority"], due_date=parsed_data["due_date_hint"], project_id=request.project_id)
+    new_task = Task(
+        title=parsed_data["title"],
+        priority=parsed_data["priority"],
+        due_date=parsed_data["due_date_hint"],
+        project_id=request.project_id,
+    )
     db.add(new_task)
     db.commit()
     db.refresh(new_task)

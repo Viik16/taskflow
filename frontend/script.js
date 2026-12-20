@@ -53,18 +53,79 @@ function renderTasks(tasks) {
         actionsDiv.className = 'task-actions';
         
         const editBtn = document.createElement('button');
-        editBtn.className = 'edit-btn'; editBtn.textContent = 'Edit';
-        editBtn.addEventListener('click', () => editTask(task));
+        editBtn.className = 'edit-btn'; 
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => showInlineEditForm(div, task));
         
         const delBtn = document.createElement('button');
         delBtn.textContent = 'Delete';
         delBtn.addEventListener('click', () => deleteTask(task.id));
         
-        actionsDiv.appendChild(editBtn); actionsDiv.appendChild(delBtn);
-        div.appendChild(infoDiv); div.appendChild(actionsDiv);
+        actionsDiv.appendChild(editBtn); 
+        actionsDiv.appendChild(delBtn);
+        div.appendChild(infoDiv); 
+        div.appendChild(actionsDiv);
         taskListEl.appendChild(div);
     });
 }
+
+// Inline Edit Form (replaces window.prompt)
+function showInlineEditForm(taskDiv, task) {
+    taskDiv.innerHTML = '';
+
+    const form = document.createElement('form');
+    form.className = 'inline-edit-form';
+    form.style.display = 'flex';
+    form.style.gap = '8px';
+    form.style.width = '100%';
+    form.style.alignItems = 'center';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = task.title;
+    input.required = true;
+    input.style.flex = '1';
+    input.style.padding = '6px';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'submit';
+    saveBtn.textContent = 'Save';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', () => fetchTasks());
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const newTitle = input.value.trim();
+        if (!newTitle) return;
+
+        await fetch(`${API_URL}/tasks/${task.id}`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                title: newTitle,
+                priority: task.priority,
+                due_date: task.due_date,
+                project_id: task.project_id
+            })
+        });
+        fetchTasks();
+    });
+
+    form.appendChild(input);
+    form.appendChild(saveBtn);
+    form.appendChild(cancelBtn);
+    taskDiv.appendChild(form);
+    input.focus();
+}
+
+titleInput.addEventListener('input', () => {
+    if (titleInput.value.trim()) {
+        titleError.style.display = 'none';
+    }
+});
 
 taskForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -80,14 +141,16 @@ taskForm.addEventListener('submit', async (e) => {
     await fetch(`${API_URL}/tasks`, {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({title, priority, project_id: PROJECT_ID})
     });
-    titleInput.value = ''; priorityInput.value = '';
+    titleInput.value = ''; 
+    priorityInput.value = '';
+    titleError.style.display = 'none';
     fetchTasks();
 });
 
 quickAddForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const description = quickDescInput.value.trim();
-    if(!description) return;
+    if (!description) return;
 
     await fetch(`${API_URL}/tasks/quick-add`, {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({description, project_id: PROJECT_ID})
@@ -98,15 +161,6 @@ quickAddForm.addEventListener('submit', async (e) => {
 
 async function deleteTask(id) {
     await fetch(`${API_URL}/tasks/${id}`, { method: 'DELETE' });
-    fetchTasks();
-}
-
-async function editTask(task) {
-    const newTitle = prompt("Update Title:", task.title);
-    if (!newTitle || !newTitle.trim()) return;
-    await fetch(`${API_URL}/tasks/${task.id}`, {
-        method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({title: newTitle.trim(), priority: task.priority, due_date: task.due_date, project_id: task.project_id})
-    });
     fetchTasks();
 }
 
